@@ -57,6 +57,9 @@ PR에 남겨주세요. [커뮤니티 룰 — English](docs/DISCORD-RULES.en.md)�
 | **기타 RTX 3080 / RTX 3080 Ti** | 비공개/연구 성공 보고; 일반적인 upstream 지원 아님 | [구성 감사](docs/CONFIRMED-SETUPS.ko.md) |
 | **RTX 3090 FE 24GB** | 실기기 성공 기록 · 내부 headless · 기본 프로필 | [지원 구성](docs/COMPATIBILITY.ko.md#프로필-1-asus-tuf-b650m--rtx-3090-fe최초-검증) |
 | **RTX 3090 Ti 24GB** | 실기기 성공 보고 · 정확한 장비별 경로 확인 | [X870 USB](docs/COMPATIBILITY.ko.md#프로필-3-gigabyte-x870-aorus-elite-wifi7--rtx-3090-tiheadless-usb) · [B660M 내부](docs/COMPATIBILITY.ko.md#프로필-6-asus-tuf-b660m-e-d4--colorful-rtx-3090-ti내부) |
+| **RTX 40 (Ada): 4090 / 4080 / 4080 SUPER / 4070 계열** | 이 저장소는 지원하지 않음 · Ada 프로필 없음 | [이슈 #2](https://github.com/impacifist/Windows-GPU-UNLOCK/issues/2) · [외부 Ada 핸드오프 검토](docs/ADA-HANDOFF-SOURCE-REVIEW.ko.md) · [외부 보고](docs/CONFIRMED-SETUPS.ko.md) |
+
+**RTX 40 시리즈 사용자:** 이 저장소에는 Ada(AD10x) 계열, 프로필, 펌웨어 템플릿이 없으므로 현재 Ada 인벤토리로 이곳의 프로필을 만들 수 없습니다. 호환성 인벤토리 보고는 여전히 환영합니다. Ada는 별도의 외부 프로젝트가 구현하며, 이 저장소는 그중 하나의 소스를 검토했을 뿐 가져오지 않았고 외부 바이너리를 보증하지 않습니다.
 
 정확한 빌드 프로필과 유지관리자·기여자의 시험 근거는 [호환성 문서](docs/COMPATIBILITY.ko.md)에
 정리했습니다. 실기기 결과는 보고 당시의 빌드에 해당합니다. 이후 main의 보강은

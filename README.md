@@ -59,6 +59,9 @@ GPU model.** Check the linked motherboard, BIOS and card requirements before bui
 | **Other RTX 3080 / RTX 3080 Ti** | Private/research success reports; not general upstream profile support | [Setup audit](docs/CONFIRMED-SETUPS.en.md) |
 | **RTX 3090 FE 24GB** | Hardware success recorded; internal headless; original B650M AMD-retained multi-display experiment | [Supported configuration](docs/COMPATIBILITY.en.md#profile-1-asus-tuf-b650m--rtx-3090-fe-original) |
 | **RTX 3090 Ti 24GB** | Hardware success reported; route depends on exact system | [X870 USB](docs/COMPATIBILITY.en.md#profile-3-gigabyte-x870-aorus-elite-wifi7--rtx-3090-ti-headless-usb) · [B660M internal](docs/COMPATIBILITY.en.md#profile-6-asus-tuf-b660m-e-d4--colorful-rtx-3090-ti-internal) |
+| **RTX 40 (Ada): 4090 / 4080 / 4080 SUPER / 4070 family** | Not supported by this repository; no Ada profile exists here | [Issue #2](https://github.com/impacifist/Windows-GPU-UNLOCK/issues/2) · [External Ada handoff review](docs/ADA-HANDOFF-SOURCE-REVIEW.en.md) · [External reports](docs/CONFIRMED-SETUPS.en.md) |
+
+**RTX 40-series owners:** this repository has no Ada (AD10x) family, profile or firmware template, so an Ada inventory cannot become a profile here yet. Compatibility inventories are still welcome. Ada is implemented by separate external projects; this repository reviewed source from one of them without importing it and does not vouch for external binaries.
 
 The [compatibility guide](docs/COMPATIBILITY.en.md) lists exact build profiles and
 distinguishes maintainer tests from contributor reports. Results concern their
