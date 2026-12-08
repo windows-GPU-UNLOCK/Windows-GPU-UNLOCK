@@ -1,5 +1,208 @@
 # Changes
 
+## Unreleased — GB206 (RTX 5060 Ti) read-only diagnostic target and 5060ti benchmark
+
+- Add `GU_GB206_2D04`, a strictly read-only UEFI preflight target for the RTX 5060
+  Ti 16GB (`10de:2d04`, subsystem `1462:5351`, MSI). Blackwell has no unlock path
+  (upstream marks the family "Not supported"; encrypted RISC-V boot), so every
+  experimental/write-test define is rejected at compile time and the binary can
+  never arm. New shared macros `GU_DIAG_TARGET`/`GU_DIAG_CAPTURE`/`GU_DIAG_PREFIX`
+  reuse the GA107 capture structure without changing GA107 output.
+- Blackwell safety limits: the MMIO allowlist is only PMC BOOT_0/1 (`0x0`/`0x4`);
+  Ampere selector/GFW/WPR2/layout offsets are never read and `LayoutEstimate` is
+  excluded. ColdCheck reads only the two PMC straps via `GuRead32Optional` and
+  returns `EFI_NOT_READY`. The 1 MiB PROM window at `BAR0+0x300000` is unverified
+  on Blackwell and is skipped by default; `-BlackwellPromCapture`
+  (`GU_GB206_PROM_CAPTURE`) opts in to a hash-only capture with no pinned hash.
+  BAR0 discovery accepts a full 16 GiB Resizable BAR aperture above 4 GiB.
+- `build.ps1 -Gpu GB206-2D04` emits `build/gb206/RTX5060TI-PREFLIGHT.EFI`
+  (`Mode=gb206-diagnostic-preflight-only`, `CanArm=false`, `HardwareTested=false`).
+  `test-all.ps1 -Gpu GB206-2D04` runs the new `tests/test_gb206_preflight.c` host
+  suite: synthetic GB206 config/BAR/GOP, zero writes/DMA/FLR/ownership, PMC-only
+  MMIO contract, PROM skip, identity/subsystem/capability-chain rejection, ReBAR
+  aperture, empty firmware tables and unreadable-strap refusal. GA107 and RTX3090
+  suites remain green. The GB206 preflight has never run on real silicon.
+- Add `benchmark/compute-benchmark-5060ti.cu` and `-Card 5060ti` to
+  `build.ps1`/`run-benchmark.ps1`/`test-runner.ps1`, and register
+  `NVIDIA GeForce RTX 5060 Ti` in `compare_results.py`. Blackwell requires
+  `sm_120`, so the 5060ti build refuses the pinned CUDA 12.6 packages and needs an
+  external CUDA 13.x toolkit (`-CudaRoot`/`CUDA_PATH`). The default `-VcVars` now
+  points at VS 18 Community.
+- Built the 5060ti binary with CUDA 13.5 (cuBLAS 13.10) and VS18, then measured a
+  stock baseline on the real RTX 5060 Ti (driver 621.01): medians of three trials
+  were 18.87 TFLOPS FP32, 50.25 FP16, 50.09 BF16 and 25.96 TF32
+  (`benchmark/results/20261114-173222-353`). Current-state measurement only; no
+  unlock ran or is possible on this Blackwell card.
+- See `gb206-preflight/README.md` (PT) for the USB boot procedure, risks and the
+  online references (upstream FAQ/issue #83; Windows port issue #274, whose
+  missing pre-boot data this capture supplies).
+
+## Unreleased — RTX 3050 6GB Laptop benchmark target and external CUDA mode
+
+- Add `benchmark/compute-benchmark-3050.cu` and `-Card 3050` to
+  `build.ps1`/`run-benchmark.ps1`, and register
+  `NVIDIA GeForce RTX 3050 6GB Laptop GPU` in `compare_results.py`. The binary
+  keeps the four-mode 4096/30-sample/two-second protocol and requires the exact
+  model at `0000:01:00.0`.
+- Accept `power.limit=[N/A]` only for the 3050. Maximum SM and memory clock
+  settings stay mandatory, and every other model still needs a numeric power
+  limit; the runner and comparison context keep recording all three values.
+- Add external-toolkit mode to `build.ps1` (`-CudaRoot` or `CUDA_PATH`) for
+  machines without `benchmark/packages/`. It records the real CUDA/cuBLAS
+  versions in `runtime-verification.json`, and `run-benchmark.ps1` validates the
+  metadata check and every trial against that record instead of hardcoded 12.6
+  values. Pinned-packages mode still requires CUDA 12.6 / cuBLAS 12.6.0.
+- Extend the host tests: `test_compare_results.py` covers the laptop fixture,
+  the scoped `[N/A]` power rule and the per-model executable (31 tests);
+  `test-runner.ps1` runs all 20 synthetic scenarios for each of the four cards.
+- Built the 3050 binary with CUDA 13.5 and VS18, then measured a stock baseline
+  on the real card (driver 621.01): medians of three trials were 5.67 TFLOPS
+  FP32, 18.06 FP16, 19.23 BF16 and 9.80 TF32. This is a current-state
+  measurement only; no unlock ran on this machine and no speedup is implied.
+
+## Unreleased — opt-in GA107 experimental write profile (hardware untested)
+
+- Add `GU_EXPERIMENTAL_GA107`, an opt-in compile-time target for the RTX 3050
+  6GB Laptop (`10de:25ec`, subsystem `17aa:3d06`). The default GA107 build
+  still selects `GU_PREFLIGHT_ONLY` and has no write path; experimental GPU
+  defines, host write tests, fixed stock selectors and `-ExperimentalUnlock`
+  remain rejected for GA107 unless the explicit switch is used. The new switch
+  requires `-Gpu GA107-25EC`, an `entryLatchedSs1*` policy and no other
+  experimental profile.
+- Provide two entry-latched policies because this board's `SS0`/`SS1` differ
+  between boots: `entryLatchedSs1Preserve` writes only the `SS0=0x88888888`
+  target, and `entryLatchedSs1Full` performs one guarded `SS1=0x8` write.
+  `SS0`/`SS1` are latched from the first fully validated cold read; every later
+  check must match exactly, and rechecks run after ownership, manual `U` and
+  driver release. The latch rejects zero, `0xffffffff`, `0xbadf…`,
+  `0x88888888` and `SS1>0xf`.
+- Gate every write on the exact card state measured by the read-only RUN06
+  capture: target identity/subsystem/class, BAR0, display topology (one GOP
+  parented to the target plus at most one pathless console shadow), the pinned
+  1 MiB PROM SHA-256 `875f0608…59cce`, chip `0xb77000a1`, memory `0x1800`, GFW
+  `0x8b8f/0x3ff/0x10`, `WPR2_HI=0` and PLM `0xffffff8f`. The five 610.43.03
+  assets remain length- and SHA-256-pinned and are loaded only after all
+  read-only checks.
+- `build.ps1 -Gpu GA107-25EC -ExperimentalGA107 -StockProfile …` emits
+  `build/ga107-experimental/<profile>/RTX3050-EXPERIMENTAL-<profile>.EFI` with
+  a manifest recording the pinned PROM, exact-chip expectations, manual `U`
+  confirmation and the selected SS1 policy. `test-all.ps1` adds the matching
+  host suite, which loads the actual RUN06 PROM by default.
+- Add `tests/test_ga107_experimental.c`: it parses the real PROM (FWSEC
+  geometry, FRTS patch at `0x17fe00000`, signature selection), rejects cold
+  mutations, invalid `SS0`/`SS1` and a wrong PROM hash before side effects,
+  exercises the production display gate and manual `U`/Esc/30-second timeout,
+  rejects selector transitions at `U` and at driver handoff, and (when the
+  five assets are present) replays twelve app/transaction modes with the real
+  core and simulated firmware I/O. Without the assets the suite reports
+  `PARTIAL`/`BLOCKED` and does not claim a transaction replay.
+- Round the GSP DMEM transfer to a 256-byte Falcon DMA unit: GA107's descriptor
+  says `0x980`, which the DMA engine rejects unaligned. The transfer becomes
+  `0xa00`, and a range guard rejects the run unless that span stays inside the
+  padded `image_size`. GA102's `0x800` needed no rounding.
+- Clear `profile_verified` when a display check after cold-state verification
+  (armed or post-release) fails, matching `ColdCheck`'s behavior on any
+  mismatch instead of leaving a stale verification claim.
+- Complete the first full host replay from Windows with the real RUN06 PROM and
+  the five generated 610.43.03 assets. Both `entryLatchedSs1*` policies now pass
+  `test-all.ps1 -WithLocalFixtures` (profile-lock, experimental, SHA-256 and
+  core6GB jobs) and `build.ps1` PE verification. Fixtures/tests were corrected
+  for the rounded DMEM span (`0xa00`) and the latched selector expectations
+  under the two SS1 policies, and the SHA-256 job now takes its PROM pin from
+  `port.h` instead of a hardcoded RTX 3090 hash.
+- Document Windows-native asset generation (Python 3.13 + `zstd`, no `make`) in
+  `docs/ASSETS.en.md`/`ASSETS.ko.md`; at this pin the upstream generators shell
+  out to `zstd` and do not require Python 3.14.
+- Restore the console automatically when the panel route is lost between the
+  driver release and the first GPU write. `RestoreConsole` closes our own
+  EXCLUSIVE PciIo open, calls `ConnectController` for the firmware drivers,
+  reruns the display gate and logs `console restore: status=… display=…`. The
+  attempt still aborts and halts; the restore only makes the `STOP` message
+  readable and is refused once a write, DMA, mapping or FLR has started. The
+  host fixture asserts it runs exactly for the lost-route case and never on
+  clean, escape/timeout or post-release cold/PROM failures.
+- Document `ga107-dual-boot/GUIA-EXPERIMENTAL-GA107.md` (build, USB layout,
+  assets, checked preconditions, risks, recovery) and update the GA107 README
+  and preflight guide. The default artifact stays read-only; no hardware
+  execution of the write build is included, the unlock effect remains
+  unverified, and compatibility of the shared GA102/GA10x assets with GA107 is
+  not established. The unlock is volatile and writes nothing to the VBIOS.
+
+## Unreleased — GA107 `10de:25ec` read-only diagnostic target
+
+- Add `GU_GA107_25EC`, a compile-time target for the RTX 3050 6GB Laptop
+  identity (`10de:25ec`, subsystem `17aa:3d06`, 6 GiB). It selects the existing
+  `GU_PREFLIGHT_ONLY` path and has no write-capable profile: experimental GPU
+  defines, host write tests, `-ExperimentalUnlock` and stock profiles are
+  rejected at compile time and by both build scripts.
+- Record instead of pin GA107 PCI revision, BAR0 placement/size, PROM SHA-256,
+  selectors, PLM, chip revision, memory size and display topology. Identity,
+  class, decode state, capability structure and PROM window bounds remain
+  checked; unknown PROM hashes stay unverified.
+- Do not enforce Secure Boot on this target; query and log the variable so the
+  report carries the boot state.
+- Add `tests/test_ga107_preflight.c` (synthetic GA107 config, BAR and GOP) to
+  the host mocks and to `test-all.ps1 -Gpu GA107-25EC`. It asserts zero MMIO
+  and config writes, DMA, FLR, ownership, arming and prompts.
+- `build.ps1 -Gpu GA107-25EC` emits `build/ga107/RTX3050-6GB-LAPTOP-PREFLIGHT.EFI`
+  with manifest mode `ga107-diagnostic-preflight-only` and no pinned PROM hash.
+- Extend the GA107 capture without adding any write, reset, DMA or ownership:
+  PCIe Link Cap/Status (speed and width), BAR0 granularity and a ReBAR state
+  derived from the aperture size vs. VRAM, a full display-controller inventory
+  with iGPU presence, the PCI parent BDF of each GOP (panel route source) and
+  PMC/GSP straps. The fuse block is deliberately not probed (an unclocked fuse
+  read can stall the GPU before the report is flushed); the report states this.
+- Decode PCIe link width as the lane count itself (a hardware run exposed an
+  off-by-one that printed x17/x9 instead of x16/x8). When hybrid firmware leaves
+  the dGPU undecoded, still report identity and link from the raw config, log
+  `GA107 hybrid note`, and skip BAR0/PROM/MMIO by design instead of claiming the
+  PCIe capability is missing.
+- Locate the `NVGI` image inside the 1 MiB PROM window and log its offset plus a
+  SHA-256 of the bytes from that offset. A VBIOS dumped from Windows does not
+  start with the PCI `55AA` signature and is shorter than the window, so the
+  whole-window hash cannot be compared with it directly; the per-offset hash can.
+  The window's first 64 bytes are also logged, and the whole window is written to
+  `RUNnn/PROM.BIN` (USB file I/O only, no GPU access change) so a mismatch can be
+  analyzed offline.
+- Hardware runs settled the format question. The BAR0+`0x300000` window does
+  start with a valid PCI option-ROM header (`55 AA`, size byte 127 -> 65,024 B,
+  `VIDEO` at `0x0E`, `IBM VGA` at `0x1E`) and carries `PCIR`/`NPDE`/`NVIDIA` but
+  no `NVGI`; the GPU-Z dump is `NVGI`-headed and embeds that same window starting
+  at `+0x9400` (`prom in stock: 37888`). Comparing the two files gives a common
+  prefix of exactly 752,128 bytes and every `PCIR`/`NPDS`/`NPDE`/`RPR`/`LU`/`UPR`
+  structure at the same relative offset, so the earlier "mismatch" was an
+  alignment/container artifact rather than evidence of a modified PROM. The only
+  divergences (5,691 bytes in 24 ranges, all between `0xB7A00` and `0xEA55C`) are
+  `NPDS`/`RPR`/`LIC`/`ULF` metadata that the raw window reads as erased `0xFF`
+  while the driver-supplied image carries it. That is a read-path difference in
+  the ROM tail, not a code difference: this comparison proves the two reads are
+  consistent, not that the image is authentic, so it does not by itself rule out
+  a modified VBIOS that both paths would report identically.
+- Capture the whole safe read-only set in one boot instead of one run per
+  question. Two new GA107 stages: `firmware-tables` (right after `secure-boot`,
+  before `target`, because it only walks firmware RAM) writes up to 33 ACPI
+  tables to `ACPI.BIN` and the SMBIOS table to `SMBIOS.BIN` (SMBIOS3 preferred,
+  2.x fallback, real end-of-table walk); `full-capture` (after `bar0`, so the
+  MMIO reads know the discovered BAR size, and before `prom`) writes
+  `CONFIG.BIN` (4 KiB of config space), `PCI.BIN` (every `EFI_PCI_IO`: BDF,
+  identity, 256 config bytes), `EDID.BIN` (active, else discovered; up to 4
+  blobs of 128-4096 bytes) and `MMIO.BIN` (11 fixed offsets only). Every file is
+  self-describing (ASCII magic + little-endian header) so an empty capture is
+  still a valid file. New `GuRead32Optional`/`GuConfigReadOptional` do not set
+  `Gu.fault`: a missing table, an EDID-less panel or an unreadable register is
+  logged and recorded with value 0 plus its status instead of aborting, so
+  `full-capture` still passes and only log/file I/O failure fails the run.
+  Explicit exclusions: fuse block, PMU/clock/thermal, BAR1/BAR3, PROM beyond
+  the 1 MiB window, and any write, reset, FLR, DMA or driver release.
+- Complete the ACPI walk after the first full hardware capture hit the old
+  record cap exactly at 33. `ACPI.BIN` now also includes the XSDT/RSDT itself
+  and follows the FACP's `X_DSDT`/`X_FIRMWARE_CTRL` pointers (with the 32-bit
+  fields as fallback) to capture the DSDT and FACS, which are not listed in the
+  XSDT. The record cap rises to 64 and the ACPI budget to 2 MiB; entries are
+  deduplicated by address and a new `GA107 ACPI extras: dsdt=... facs=...`
+  line states whether both were included. The host fixture now mirrors real
+  firmware (FACP points at DSDT/FACS, legacy fields zeroed) and asserts 45
+  records are kept, so the old 33-entry truncation cannot return silently.
 ## Unreleased — benchmark accepts the GPU on any PCI bus
 
 - Completes the benchmark bus change deferred in b18dd91. The native benchmarks still

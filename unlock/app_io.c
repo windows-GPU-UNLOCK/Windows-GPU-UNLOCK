@@ -41,6 +41,21 @@ VOID GuLog(const char *Format,...) {
   GuLogText(text);
 }
 BOOLEAN GuLogReady(VOID){return Report && !LogFault;}
+EFI_STATUS GuIoWriteFile(CHAR16 *Name,const VOID *Data,UINTN Size) {
+  EFI_FILE_PROTOCOL *file=NULL;
+  if(!Run || !Data || !Size)return EFI_DEVICE_ERROR;
+  EFI_STATUS status=Run->Open(Run,&file,Name,EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE|EFI_FILE_MODE_CREATE,0);
+  if(EFI_ERROR(status) || !file)return EFI_DEVICE_ERROR;
+  for(UINTN done=0;!EFI_ERROR(status) && done<Size;) {
+    UINTN n=Size-done;if(n>1048576)n=1048576;UINTN want=n;
+    status=file->Write(file,&n,(VOID *)((UINT8 *)Data+done));
+    if(!EFI_ERROR(status) && n!=want)status=EFI_DEVICE_ERROR;done+=n;
+  }
+  if(!EFI_ERROR(status))status=file->Flush(file);
+  EFI_STATUS closed=file->Close(file);
+  if(!EFI_ERROR(status))status=closed;
+  return EFI_ERROR(status)?EFI_DEVICE_ERROR:EFI_SUCCESS;
+}
 static BOOLEAN UsbPath(EFI_HANDLE Handle) {
   EFI_DEVICE_PATH_PROTOCOL *path=NULL;
   if(EFI_ERROR(Table->BootServices->HandleProtocol(Handle,&PathGuid,(VOID **)&path)) || !path)return FALSE;
@@ -71,7 +86,13 @@ EFI_STATUS GuIoOpen(EFI_HANDLE Image,EFI_SYSTEM_TABLE *St) {
   status=Table->BootServices->HandleProtocol(loaded->DeviceHandle,&FsGuid,(VOID **)&fs);
   if(EFI_ERROR(status) || !fs)return EFI_UNSUPPORTED;
   status=fs->OpenVolume(fs,&Root);if(EFI_ERROR(status) || !Root)return EFI_DEVICE_ERROR;
-#if defined(GU_EXPERIMENTAL_3090)
+#if defined(GU_EXPERIMENTAL_GA107)
+  status=Root->Open(Root,&Parent,L"\\GA107-EXPERIMENTAL",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE,0);
+#elif defined(GU_GA107_25EC)
+  status=Root->Open(Root,&Parent,L"\\GA107-PREFLIGHT",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE,0);
+#elif defined(GU_GB206_2D04)
+  status=Root->Open(Root,&Parent,L"\\GB206-PREFLIGHT",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE,0);
+#elif defined(GU_EXPERIMENTAL_3090)
   status=Root->Open(Root,&Parent,L"\\RTX3090-UNLOCK",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE,0);
 #else
   status=Root->Open(Root,&Parent,L"\\RTX3090-PREFLIGHT",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE,0);
@@ -94,7 +115,13 @@ EFI_STATUS GuIoOpen(EFI_HANDLE Image,EFI_SYSTEM_TABLE *St) {
     if(status!=EFI_NOT_FOUND)return status;
     status=Run->Open(Run,&Report,L"REPORT.TXT",EFI_FILE_MODE_READ|EFI_FILE_MODE_WRITE|EFI_FILE_MODE_CREATE,0);
     if(EFI_ERROR(status) || !Report)return EFI_DEVICE_ERROR;
-#if defined(GU_EXPERIMENTAL_3090)
+#if defined(GU_EXPERIMENTAL_GA107)
+    GuLog("RTX3050 GA107 EXPERIMENTAL MANUAL UNLOCK\nRUN%02u\nManual U starts one hardware transaction; Esc or timeout cancels. Hardware success unverified.\n",(unsigned)slot);
+#elif defined(GU_GA107_25EC)
+    GuLog("GA107 read-only cold-state diagnostic (RTX 3050 6GB Laptop, 10de:25ec)\nRUN%02u\nCannot arm: GPU writes, DMA, reset and driver release are blocked.\nCapture chip/BAR/PROM/selectors and return to firmware.\n",(unsigned)slot);
+#elif defined(GU_GB206_2D04)
+    GuLog("GB206 read-only cold-state diagnostic (RTX 5060 Ti 16GB, 10de:2d04)\nRUN%02u\nCannot arm: GPU writes, DMA, reset and driver release are blocked.\nBlackwell has no unlock path; identity/BAR/topology capture only.\n",(unsigned)slot);
+#elif defined(GU_EXPERIMENTAL_3090)
     GuLog("RTX3090 AMD EXPERIMENTAL MANUAL UNLOCK\nRUN%02u\nManual U starts one hardware transaction; Esc or timeout cancels. Hardware success unverified.\n",(unsigned)slot);
 #else
     GuLog("RTX3090 AMD read-only cold-state preflight\nRUN%02u\nCannot arm: GPU writes, DMA, reset and driver release are blocked.\n",(unsigned)slot);

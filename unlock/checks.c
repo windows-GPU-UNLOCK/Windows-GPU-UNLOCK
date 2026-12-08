@@ -26,8 +26,16 @@ BOOLEAN GuCheckConfig(const UINT32 Config[64], UINTN Segment, UINTN Bus,
 
   if (Out == NULL) return FALSE;
   *Out = Caps;
+#if defined(GU_GA107_25EC) || defined(GU_GB206_2D04)
+  /* The diagnostic targets do not pin the BDF; the capture logs the actual
+     location. Identity and capability structure remain enforced. */
+  (void)Bus; (void)Device; (void)Function;
+  if (Config == NULL || Segment != 0)
+    return FALSE;
+#else
   if (Config == NULL || Segment != 0 || Bus != 1 || Device != 0 || Function != 0)
     return FALSE;
+#endif
   if (Config[0] != GU_BOARD_ID || Config[0x2c / 4] != GU_BOARD_SUBSYSTEM ||
       ConfigByte(Config, 0x0b) != PCI_CLASS_DISPLAY ||
       (ConfigByte(Config, PCI_HEADER_TYPE_OFFSET) & 0x7fU) != HEADER_TYPE_DEVICE)

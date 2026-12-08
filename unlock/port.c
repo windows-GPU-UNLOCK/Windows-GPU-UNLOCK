@@ -13,7 +13,7 @@ BOOLEAN GuEntrySelectorsMatch(UINT32 Ss0, UINT32 Ss1) {
   return EntryLatched && Gu.prom_verified && !Gu.fault && Ss0==EntrySs0 && Ss1==EntrySs1;
 }
 BOOLEAN GuLatchEntrySelectors(UINT32 Ss0, UINT32 Ss1) {
-  if(Gu.fault || !Gu.prom_verified || Gu.started || Ss0==0xffffffffU ||
+  if(Gu.fault || !Gu.prom_verified || Gu.started || Ss0==0 || Ss0==0xffffffffU ||
      (Ss0&0xffff0000U)==0xbadf0000U || Ss0==0x88888888U || Ss1>0xfU)return FALSE;
   if(EntryLatched)return GuEntrySelectorsMatch(Ss0,Ss1);
   EntrySs0=Ss0;EntrySs1=Ss1;EntryLatched=TRUE;return TRUE;
@@ -126,6 +126,19 @@ UINT32 GuRead32(UINT32 O) {
     Gu.fault=TRUE;return 0xffffffffU;
   }
   return Value;
+}
+EFI_STATUS GuRead32Optional(UINT32 O, UINT32 *V) {
+  UINT32 Value=0;
+  if(!V)return EFI_INVALID_PARAMETER;
+  if(!Gu.pci || !Gu.pci->Mem.Read || (O&3) || (UINT64)O+4>Gu.bar_size)return EFI_UNSUPPORTED;
+  EFI_STATUS Status=Gu.pci->Mem.Read(Gu.pci,EfiPciIoWidthUint32,0,O,1,&Value);
+  if(!EFI_ERROR(Status))*V=Value;
+  return Status;
+}
+EFI_STATUS GuConfigReadOptional(EFI_PCI_IO_PROTOCOL *Pci, EFI_PCI_IO_PROTOCOL_WIDTH W, UINT32 O, VOID *V) {
+  if(!Pci || !Pci->Pci.Read || !V || W>EfiPciIoWidthUint32)return EFI_INVALID_PARAMETER;
+  if((UINT64)O+((UINTN)1<<W)>0x1000)return EFI_INVALID_PARAMETER;
+  return Pci->Pci.Read(Pci,W,O,1,V);
 }
 VOID GuWrite32(UINT32 O, UINT32 V) {
   if(Gu.fault)return;
