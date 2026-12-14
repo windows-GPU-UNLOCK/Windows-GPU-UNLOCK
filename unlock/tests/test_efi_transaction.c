@@ -63,11 +63,16 @@ static TEST_BUFFER buffers[MAX_BUFFERS];
 static TEST_POOL pools[MAX_POOLS];
 static EFI_BOOT_SERVICES bs;
 static EFI_PCI_IO_PROTOCOL pci;
-static UINT8 config[256],prom[1024*1024];
+static UINT8 config[4096],prom[1024*1024];
 static UINT32 core_captured_config[64];
 static BOOLEAN core_use_capture;
 static UINT32 registers[0x1000000/4];
+#if defined(GU_EXPERIMENTAL_GA107)
+/* GA107 DMEM is 0x980 bytes, moved in 256-byte Falcon units: 0xa00. */
+static UINT8 gsp_dmem[0xa00];
+#else
 static UINT8 gsp_dmem[0x800];
+#endif
 static struct {
   enum scenario mode;
   UINTN buffer_count,pool_count,pool_live,find_hint;
@@ -129,17 +134,27 @@ static UINT8 *dma_pointer(UINT64 address,UINTN bytes) {
   fake.dma_reads++;return (UINT8 *)b->cpu+(UINTN)(address-b->dma);
 }
 static VOID check_fwsec_image(void) {
-#ifdef GU_EXPERIMENTAL_3090
+#if defined(GU_EXPERIMENTAL_3090) || defined(GU_EXPERIMENTAL_GA107)
   struct gpu_unlock_fwsec fw;UINT32 sig_at;
   CHECK(!gpu_unlock_vbios_fwsec(prom,sizeof(prom),&fw));
+#ifdef GU_EXPERIMENTAL_GA107
+  CHECK(fw.image_off==0x41af4 && fw.image_size==0xed00 && fw.dmem_size==0x980 &&
+    ((fw.dmem_size+255u)&~255u)==sizeof(gsp_dmem));
+#else
   CHECK(fw.image_off==0x4239c && fw.image_size==0xde00 && fw.dmem_size==sizeof(gsp_dmem));
+#endif
   CHECK(!gpu_unlock_fwsec_sig_offset(fw.sig_versions,2,384,&sig_at));
   UINT64 last_source=((UINT64)registers[(GSP+0x110)/4]<<8)|((UINT64)registers[(GSP+0x128)/4]<<40);
   UINT8 *image=dma_pointer(last_source-fw.data_off,fw.image_size);
   CHECK(!memcmp(gsp_dmem,image+fw.data_off,sizeof(gsp_dmem)));
   CHECK(!memcmp(gsp_dmem+fw.pkc_off,prom+fw.sig_off+sig_at,384));
+#ifdef GU_EXPERIMENTAL_GA107
+  UINT8 expected[0xed00];memcpy(expected,prom+fw.image_off,sizeof(expected));
+  CHECK(!gpu_unlock_fwsec_patch_frts(expected,&fw,0x17fe00000ULL));
+#else
   UINT8 expected[0xde00];memcpy(expected,prom+fw.image_off,sizeof(expected));
   CHECK(!gpu_unlock_fwsec_patch_frts(expected,&fw,0x5ffe00000ULL));
+#endif
   memcpy(expected+fw.data_off+fw.pkc_off,prom+fw.sig_off+sig_at,384);
   CHECK(!memcmp(gsp_dmem,expected+fw.data_off,sizeof(gsp_dmem)));
 #else
@@ -156,6 +171,12 @@ static VOID check_booter_publication(void) {
   UINT8 *meta=dma_pointer(meta_address,256);fake.meta_dma=meta_address;
   CHECK(le64(meta)==GU_WPR_META_MAGIC && le64(meta+8)==1);
   CHECK(le64(meta+24)==0x5053000 && le64(meta+80)==0xfa00);
+#ifdef GU_EXPERIMENTAL_GA107
+  /* 6 GiB VRAM: the whole reservation sits 0x100000000 below the 24GB card. */
+  CHECK(le64(meta+112)==0x175400000ULL && le64(meta+136)==0x17ada0000ULL);
+  CHECK(le64(meta+144)==0x17fdfa000ULL && le64(meta+152)==0x17fe00000ULL);
+  CHECK(le64(meta+168)==0x17ff00000ULL && le64(meta+176)==0x180000000ULL);
+#else
   UINT64 delta=0;
 #ifdef GU_EXPERIMENTAL_3090
   delta=0x380000000ULL;
@@ -163,6 +184,7 @@ static VOID check_booter_publication(void) {
   CHECK(le64(meta+112)==0x275400000ULL+delta && le64(meta+136)==0x27ada0000ULL+delta);
   CHECK(le64(meta+144)==0x27fdfa000ULL+delta && le64(meta+152)==0x27fe00000ULL+delta);
   CHECK(le64(meta+168)==0x27ff00000ULL+delta && le64(meta+176)==0x280000000ULL+delta);
+#endif
   CHECK(!memcmp(dma_pointer(le64(meta+72),64000),GuAssets[1].firmware.data,64000));
   CHECK(!memcmp(dma_pointer(le64(meta+32),24576),GuAssets[3].firmware.data,24576));
   /* Walk published DMA addresses as firmware would; expected ELF bytes are pinned. */
@@ -324,7 +346,9 @@ static EFI_STATUS EFIAPI write_memory(EFI_PCI_IO_PROTOCOL *p,EFI_PCI_IO_PROTOCOL
     fake.gsp_starts++;CHECK(fake.gsp_starts==1 && (config[4]&4));check_fwsec_image();
     if(fake.mode!=FWSEC_NO_WPR && fake.mode!=PIO_UNAVAILABLE_NO_WPR) {
       registers[0x1fa824/4]=0x27fe000;registers[0x1fa828/4]=0x27feff0;
-#ifdef GU_EXPERIMENTAL_3090
+#ifdef GU_EXPERIMENTAL_GA107
+      registers[0x1fa824/4]=0x17fe000;registers[0x1fa828/4]=0x17feff0;
+#elif defined(GU_EXPERIMENTAL_3090)
       registers[0x1fa824/4]=0x5ffe000;registers[0x1fa828/4]=0x5ffeff0;
 #endif
     }
@@ -395,10 +419,17 @@ static VOID setup(enum scenario mode) {
   registers[GSP/4+0x100/4]=0x10;registers[0x1fa824/4]=0x1ffffe00;
   registers[PLM/4]=0xffffff8f;registers[SS0/4]=0x46254040;registers[SS1/4]=3;
   registers[0x1183a4/4]=0x2800;registers[0x625f04/4]=1;registers[0x1fa7c8/4]=0x45cb8f;
-#ifdef GU_EXPERIMENTAL_3090
+#ifdef GU_EXPERIMENTAL_GA107
+  registers[0]=0xb77000a1U;registers[0x1183a4/4]=GU_DEVICE_MEMORY_SIZE;
+  registers[0x1fa7c4/4]=0x30;registers[0x1fa7cc/4]=0xf;
+  registers[0x1fa824/4]=0;registers[0x1fa828/4]=0;
+  registers[0x1fa82c/4]=0x100000;registers[0x1fa830/4]=0x16ffff0;
+#elif defined(GU_EXPERIMENTAL_3090)
   registers[SS0/4]=GU_STOCK_PROFILE_SS0;registers[SS1/4]=6;registers[0x1183a4/4]=0x6000;
 #endif
+#ifndef GU_EXPERIMENTAL_GA107
   registers[0x1fa82c/4]=0x100000;registers[0x1fa830/4]=0x26ffff0;
+#endif
   registers[0x824148/4]=1;registers[0x8241e0/4]=3;
   registers[(GSP+0xf4)/4]=registers[(SEC2+0xf4)/4]=1U<<31;
   registers[(GSP+0x118)/4]=registers[(SEC2+0x118)/4]=2;
@@ -407,7 +438,7 @@ static VOID setup(enum scenario mode) {
   memcpy((UINT8 *)registers+0x300000,prom,sizeof(prom));
   GuInit(&bs,&pci);Gu.bar_base=0x84000000;Gu.bar_size=sizeof(registers);
 #ifdef GU_EXPERIMENTAL_3090
-  if(core_use_capture)memcpy(config,core_captured_config,sizeof(config));
+  if(core_use_capture)memcpy(config,core_captured_config,sizeof(core_captured_config));
   Gu.bar_base=GU_BAR0_BASE;
 #endif
   Gu.pcie_cap=0x78;Gu.pcie_version=2;Gu.pm_cap=0x60;Gu.msi_cap=0x68;Gu.msix_cap=0;
@@ -504,12 +535,10 @@ int main(int argc,char **argv) {
       if(mode==DISPLAY_CHANGED)CHECK(fake.gsp_starts==1 && fake.sec2_starts==1 && !fake.flrs);
       if(mode==FWSEC_NO_WPR || mode==PIO_UNAVAILABLE_NO_WPR) {
         CHECK(fake.gsp_starts==1 && !fake.sec2_starts && !fake.flrs);
-#ifdef GU_EXPERIMENTAL_3090
 #ifdef GU_ENTRY_LATCHED
         CHECK(registers[SS0/4]==test_entry_ss0 && registers[SS1/4]==test_entry_ss1);
-#else
+#elif defined(GU_EXPERIMENTAL_3090)
         CHECK(registers[SS0/4]==GU_STOCK_PROFILE_SS0 && registers[SS1/4]==6);
-#endif
 #else
         CHECK(registers[SS0/4]==0x46254040 && registers[SS1/4]==3);
 #endif
