@@ -589,10 +589,18 @@ static BOOLEAN FullExpected(const GRAPH *g,UINTN stage) {
 static EFI_STATUS AmdOnly(VOID) {
 #ifdef GU_HEADLESS_RESEARCH
   EFI_SYSTEM_TABLE *t=Full.Table;PLAN *p=&PreparedPlan;EFI_BOOT_SERVICES *bs=t->BootServices;
+#if GU_CONSOLE_SPLITTER
+  /* ConSplitterDxe's virtual console is a child of the GPU display child and may vanish
+   * with it: only the independent input console is required to remain usable, and no
+   * pathful physical GOP may survive. */
+  (void)p;
+  if(!t->ConIn || !t->ConIn->Reset || !t->ConIn->ReadKeyStroke || !t->ConIn->WaitForKey)return EFI_NOT_READY;
+#else
   if(!t->ConIn || (UINTN)t->ConIn->Reset!=p->KeyReset || (UINTN)t->ConIn->ReadKeyStroke!=p->KeyRead || t->ConIn->WaitForKey!=p->KeyWait)return EFI_NOT_READY;
   if(t->ConsoleOutHandle!=p->Console || t->ConsoleInHandle!=p->Input || t->StandardErrorHandle!=p->Error || t->ConOut!=p->ConsoleText || t->StdErr!=p->ErrorText || t->ConIn!=p->Keys || !t->ConIn || !t->ConIn->Reset || !t->ConIn->ReadKeyStroke || !t->ConIn->WaitForKey)return EFI_NOT_READY;
   VOID *out=NULL,*in=NULL,*err=NULL;
   if(Interface(bs,p->Console,&TextGuid,&out)!=EFI_SUCCESS || Interface(bs,p->Error,&TextGuid,&err)!=EFI_SUCCESS || Interface(bs,p->Input,&InputGuid,&in)!=EFI_SUCCESS || out!=p->ConsoleText || err!=p->ErrorText || in!=p->Keys)return EFI_NOT_READY;
+#endif
   EFI_HANDLE *handles=NULL;UINTN count=0;
   EFI_STATUS s=bs->LocateHandleBuffer(ByProtocol,&GopGuid,NULL,&count,&handles);
   if(s==EFI_NOT_FOUND && !count && !handles)return EFI_SUCCESS;
@@ -610,6 +618,17 @@ static EFI_STATUS AmdOnly(VOID) {
     else{s=AggGopAgent(bs,handles[0],&agent);}
     if(s==EFI_SUCCESS && agent && agent!=p->GfxAgent)s=EFI_UNSUPPORTED;
   }
+#elif GU_CONSOLE_SPLITTER
+  if(s!=EFI_SUCCESS || !handles)return EFI_UNSUPPORTED;
+  for(UINTN i=0;s==EFI_SUCCESS && i<count;i++) {
+    EFI_GRAPHICS_OUTPUT_PROTOCOL *gop=NULL;EFI_DEVICE_PATH_PROTOCOL *path=NULL;
+    s=Interface(bs,handles[i],&GopGuid,(VOID **)&gop);
+    if(s!=EFI_SUCCESS || !gop || !gop->Mode){s=EFI_UNSUPPORTED;break;}
+    EFI_STATUS ps=Interface(bs,handles[i],&PathGuid,(VOID **)&path);
+    if(ps==EFI_SUCCESS && path){s=EFI_UNSUPPORTED;break;} /* no physical GOP route may survive */
+  }
+  if(handles && bs->FreePool(handles)!=EFI_SUCCESS)s=EFI_DEVICE_ERROR;
+  return s;
 #else
   if(s!=EFI_SUCCESS || !handles || count!=1){if(handles)bs->FreePool(handles);return EFI_UNSUPPORTED;}
   EFI_GRAPHICS_OUTPUT_PROTOCOL *gop=NULL;EFI_DEVICE_PATH_PROTOCOL *path=NULL;
