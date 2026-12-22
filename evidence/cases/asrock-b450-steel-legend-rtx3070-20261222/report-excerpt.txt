@@ -1,0 +1,40 @@
+=== HLS000000.TXT (sanitized stage excerpt) ===
+internal-handoff-v1 status=0x0000000000000000
+pre-release-cold-check status=0x0000000000000000
+pre-release-cold-wpr2-hi status=0x0000000000000000
+pre-release-cold-ss0 status=0x0000000006056042
+full-preparation-result status=0x0000000000000000
+automatic-unlock-start-Esc-cancels status=0x0000000000000000
+original-unlock-return status=0x0000000000000000
+full-windows-start status=0x0000000000000000
+windows-preclose-verify-begin status=0x0000000000000000
+verify-complete status=0x0000000000000000
+windows-close-files-next-then-final-verify-and-StartImage status=0x0000000000000000
+
+=== AUTO000000/REPORT.TXT (tail excerpt) ===
+Falcon reset begin: base=0x840000
+poll timeout tolerated: reg=0x8400f4 last=0x67f7 mask=0x80000000 expected=0x80000000 budget_us=1000
+Falcon pre-reset timeout tolerated per HW bug 3419321
+Falcon reset done: base=0x840000 hwcfg=0x67f7 chip=0xb74000a1
+Falcon DMA: base=0x840000 dest=0 offset=0x100 src=0xb7e09000 size=0x8900 cmd=0x614
+Falcon DMA: base=0x840000 dest=0 offset=0 src=0xb7e11a00 size=0x6200 cmd=0x600
+Falcon start: base=0x840000 cpuctl=0x10 code_va=0x100 sig_dmem=0x10 engine_mask=0x1 ucode=3 mailbox=0:0xb7e08000
+selector intent: SS0target=0x88888888 SS1entry=0x7 SS1target=0x8 (one SS1 write)
+pre-FLR selectors: ss0=0x88888888 expected=0x88888888 ss1=0x8 expected=0x8
+PCIe FLR begin: BME=0 DMA retained, chip=0xb74000a1
+PCIe FLR returned: result=0
+post-FLR BAR ready: chip=0xb74000a1
+post-FLR GFW result: error=0 pci=0x248410de plm=0x8b8f boot=0x3ff cpuctl=0x10 budget_us=2050000
+engine reset assert: phase=post-FLR base=0x840000 before=0 write=0x1
+engine reset propagation: phase=post-FLR base=0x840000 first=0x1 tenth=0x1
+engine reset asserted: phase=post-FLR base=0x840000 error=0 last=0x1
+engine reset release: phase=post-FLR base=0x840000 before=0x1 write=0
+engine reset released: phase=post-FLR base=0x840000 engine=0 hwcfg2=0x67f7
+post-FLR SEC2 reset released, GSP halted, BME=0 pending=0 WPR2=1ffffe00:00000000 SS0=88888888 SS1=00000008
+driver probe resources: phase=handoff empty=1
+restore streaming mask: actual=0xffffffff expected=0xffffffff
+restore coherent mask: actual=0xffffffff expected=0xffffffff
+restore PCI command: actual=0x3 original=0x3 mask=0x6
+BME containment: attribute_status=0 hardware_status=0 command=0x3 cached=0x300 pending=0
+transaction result=0 containment=0 started=1 quiesced=1 fault=0 retained=0 maps=0 FLR=1
+FINAL status=0 stage=transaction attempted=1 driver_release=0 clean=1

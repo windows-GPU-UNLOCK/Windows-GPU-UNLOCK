@@ -1,0 +1,349 @@
+{
+    "protocol":  2,
+    "driver_version":  "610.88",
+    "cuda_runtime":  12060,
+    "cublas":  120600,
+    "gpu":  "NVIDIA GeForce RTX 3070",
+    "pci":  "0000:0b:00.0",
+    "note":  "Compiled from benchmark/compute-benchmark-3070ti.cu with target GPU name updated to NVIDIA GeForce RTX 3070.",
+    "before_unlock_trials":  [
+                                 {
+                                     "benchmark_protocol":  2,
+                                     "tf32_allowed":  true,
+                                     "gpu":  "NVIDIA GeForce RTX 3070",
+                                     "pci":  "0000:0b:00.0",
+                                     "compute_capability":  "8.6",
+                                     "cuda_runtime":  12060,
+                                     "cuda_driver_api":  13030,
+                                     "cublas":  120600,
+                                     "benchmarks":  [
+                                                        {
+                                                            "name":  "fp32_pedantic",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  9.518592,
+                                                            "min_ms":  9.443104,
+                                                            "max_ms":  10.173408,
+                                                            "gflops":  14439.001,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "fp16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.223552,
+                                                            "min_ms":  3.213312,
+                                                            "max_ms":  3.776352,
+                                                            "gflops":  42635.873,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "bf16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.183616,
+                                                            "min_ms":  3.175360,
+                                                            "max_ms":  3.530752,
+                                                            "gflops":  43170.708,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "tf32_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  6.303232,
+                                                            "min_ms":  6.291456,
+                                                            "max_ms":  6.877184,
+                                                            "gflops":  21804.520,
+                                                            "reference_checked":  true
+                                                        }
+                                                    ]
+                                 },
+                                 {
+                                     "benchmark_protocol":  2,
+                                     "tf32_allowed":  true,
+                                     "gpu":  "NVIDIA GeForce RTX 3070",
+                                     "pci":  "0000:0b:00.0",
+                                     "compute_capability":  "8.6",
+                                     "cuda_runtime":  12060,
+                                     "cuda_driver_api":  13030,
+                                     "cublas":  120600,
+                                     "benchmarks":  [
+                                                        {
+                                                            "name":  "fp32_pedantic",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  9.740800,
+                                                            "min_ms":  9.442272,
+                                                            "max_ms":  10.171392,
+                                                            "gflops":  14109.617,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "fp16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.196848,
+                                                            "min_ms":  3.187712,
+                                                            "max_ms":  3.780576,
+                                                            "gflops":  42992.021,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "bf16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.180544,
+                                                            "min_ms":  3.174400,
+                                                            "max_ms":  3.497984,
+                                                            "gflops":  43212.406,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "tf32_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  6.284288,
+                                                            "min_ms":  6.274944,
+                                                            "max_ms":  6.631424,
+                                                            "gflops":  21870.249,
+                                                            "reference_checked":  true
+                                                        }
+                                                    ]
+                                 },
+                                 {
+                                     "benchmark_protocol":  2,
+                                     "tf32_allowed":  true,
+                                     "gpu":  "NVIDIA GeForce RTX 3070",
+                                     "pci":  "0000:0b:00.0",
+                                     "compute_capability":  "8.6",
+                                     "cuda_runtime":  12060,
+                                     "cuda_driver_api":  13030,
+                                     "cublas":  120600,
+                                     "benchmarks":  [
+                                                        {
+                                                            "name":  "fp32_pedantic",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  9.811456,
+                                                            "min_ms":  9.515008,
+                                                            "max_ms":  10.196768,
+                                                            "gflops":  14008.008,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "fp16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.197952,
+                                                            "min_ms":  3.189760,
+                                                            "max_ms":  3.543040,
+                                                            "gflops":  42977.178,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "bf16_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  3.170272,
+                                                            "min_ms":  3.161088,
+                                                            "max_ms":  3.761024,
+                                                            "gflops":  43352.419,
+                                                            "reference_checked":  true
+                                                        },
+                                                        {
+                                                            "name":  "tf32_tensor_fp32_accumulate",
+                                                            "n":  4096,
+                                                            "samples":  30,
+                                                            "warmup_seconds":  2,
+                                                            "median_ms":  6.248848,
+                                                            "min_ms":  6.238208,
+                                                            "max_ms":  6.766592,
+                                                            "gflops":  21994.287,
+                                                            "reference_checked":  true
+                                                        }
+                                                    ]
+                                 }
+                             ],
+    "after_unlock_trials":  [
+                                {
+                                    "benchmark_protocol":  2,
+                                    "tf32_allowed":  true,
+                                    "gpu":  "NVIDIA GeForce RTX 3070",
+                                    "pci":  "0000:0b:00.0",
+                                    "compute_capability":  "8.6",
+                                    "cuda_runtime":  12060,
+                                    "cuda_driver_api":  13030,
+                                    "cublas":  120600,
+                                    "benchmarks":  [
+                                                       {
+                                                           "name":  "fp32_pedantic",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  9.517569,
+                                                           "min_ms":  9.444160,
+                                                           "max_ms":  9.925632,
+                                                           "gflops":  14440.553,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "fp16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.691600,
+                                                           "min_ms":  1.681408,
+                                                           "max_ms":  2.041856,
+                                                           "gflops":  81247.899,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "bf16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.698304,
+                                                           "min_ms":  1.682432,
+                                                           "max_ms":  2.045952,
+                                                           "gflops":  80927.183,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "tf32_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  3.285952,
+                                                           "min_ms":  3.281920,
+                                                           "max_ms":  3.643296,
+                                                           "gflops":  41826.220,
+                                                           "reference_checked":  true
+                                                       }
+                                                   ]
+                                },
+                                {
+                                    "benchmark_protocol":  2,
+                                    "tf32_allowed":  true,
+                                    "gpu":  "NVIDIA GeForce RTX 3070",
+                                    "pci":  "0000:0b:00.0",
+                                    "compute_capability":  "8.6",
+                                    "cuda_runtime":  12060,
+                                    "cuda_driver_api":  13030,
+                                    "cublas":  120600,
+                                    "benchmarks":  [
+                                                       {
+                                                           "name":  "fp32_pedantic",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  9.590784,
+                                                           "min_ms":  9.499648,
+                                                           "max_ms":  9.961472,
+                                                           "gflops":  14330.315,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "fp16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.723904,
+                                                           "min_ms":  1.716224,
+                                                           "max_ms":  2.028320,
+                                                           "gflops":  79725.410,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "bf16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.685984,
+                                                           "min_ms":  1.681248,
+                                                           "max_ms":  2.038784,
+                                                           "gflops":  81518.545,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "tf32_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  3.265504,
+                                                           "min_ms":  3.250176,
+                                                           "max_ms":  3.612672,
+                                                           "gflops":  42088.130,
+                                                           "reference_checked":  true
+                                                       }
+                                                   ]
+                                },
+                                {
+                                    "benchmark_protocol":  2,
+                                    "tf32_allowed":  true,
+                                    "gpu":  "NVIDIA GeForce RTX 3070",
+                                    "pci":  "0000:0b:00.0",
+                                    "compute_capability":  "8.6",
+                                    "cuda_runtime":  12060,
+                                    "cuda_driver_api":  13030,
+                                    "cublas":  120600,
+                                    "benchmarks":  [
+                                                       {
+                                                           "name":  "fp32_pedantic",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  9.593344,
+                                                           "min_ms":  9.589632,
+                                                           "max_ms":  9.991168,
+                                                           "gflops":  14326.491,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "fp16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.703424,
+                                                           "min_ms":  1.695744,
+                                                           "max_ms":  2.064384,
+                                                           "gflops":  80683.937,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "bf16_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  1.702912,
+                                                           "min_ms":  1.694656,
+                                                           "max_ms":  2.000896,
+                                                           "gflops":  80708.196,
+                                                           "reference_checked":  true
+                                                       },
+                                                       {
+                                                           "name":  "tf32_tensor_fp32_accumulate",
+                                                           "n":  4096,
+                                                           "samples":  30,
+                                                           "warmup_seconds":  2,
+                                                           "median_ms":  3.263488,
+                                                           "min_ms":  3.257344,
+                                                           "max_ms":  3.557376,
+                                                           "gflops":  42114.128,
+                                                           "reference_checked":  true
+                                                       }
+                                                   ]
+                                }
+                            ]
+}
