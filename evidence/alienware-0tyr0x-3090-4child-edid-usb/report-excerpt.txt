@@ -1,0 +1,56 @@
+# Selected lines only from AUTO000000/REPORT.TXT (child) and HLS000000.TXT (wrapper).
+# Raw logs kept locally; handle/ownership graphs, device paths, addresses and
+# partition identifiers are omitted. All selected lines below are unedited.
+
+## AUTO000000/REPORT.TXT
+BUILD MODE: AUTOMATIC INTERNAL UNLOCK; profile=entryLatchedSs1Full; Esc cancellation; all hardware gates retained.
+CHECK stage=secure-boot status=0
+CHECK stage=watchdog status=0
+PCI enumeration: status=0 handles=46
+PCI target matches=1 status=0
+CHECK stage=target status=0
+CHECK stage=display status=0
+CHECK stage=bar0 status=0
+CHECK stage=prom status=0
+cold expected: profile=entryLatchedSs1Full chip=0xb72000a1 memory=0x6000 entry_latched=0 SS0=0 SS1=0 SS0target=0x88888888 SS1policy=target entry=0 target=0x8
+cold observed: profile=entryLatchedSs1Full chip=0xb72000a1 memory=0x6000 SS0=0x40000114 SS1=0x1
+CHECK stage=diagnostic-cold-state status=0
+CHECK stage=ownership status=0
+CHECK stage=config-recheck status=0
+CHECK stage=cold-state status=0
+CHECK stage=assets status=0
+CHECK stage=arming status=0
+CHECK stage=armed-config status=0
+CHECK stage=armed-display status=0
+CHECK stage=armed-cold-state status=0
+CHECK stage=final-prom status=0
+CHECK stage=final-cold status=0
+asset result: gpu-unlock/610.43.03/gsp_ga10x.bin error=0 bytes=84277400
+asset result: gpu-unlock/610.43.03/v67-ga102-610.43.03.bin error=0 bytes=64000
+asset result: gpu-unlock/610.43.03/gsp_boot_ga102.bin error=0 bytes=24576
+asset result: gpu-unlock/610.43.03/gsp_boot_desc_ga102.bin error=0 bytes=84
+asset result: gpu-unlock/610.43.03/booter_load_ga102.bin error=0 bytes=61256
+layout decoded: fb=0x600000000 vga=0x5fff00000 mmu_valid=0 mmu_low=0x10000000 frts=0x100000 heap=0x5800000 result=0
+FWSEC snapshot: phase=pre-start samples=21/21 error=0
+FWSEC halt observation: first=0 last=0x10 samples=6975 observed_nonhalt=1 requested_wait_us=348700 error=0
+FWSEC snapshot: phase=post-halt samples=21/21 error=0
+PCIe FLR returned: result=0
+post-FLR GFW result: error=0 pci=0x220410de plm=0x8b8f boot=0x3ff cpuctl=0x10 budget_us=2050000
+engine reset asserted: phase=post-FLR base=0x840000 error=0 last=0x1
+driver probe resources: phase=handoff empty=1
+BME containment: attribute_status=0 hardware_status=0 command=0x3 cached=0x300 pending=0
+transaction result=0 containment=0 started=1 quiesced=1 fault=0 retained=0 maps=0 FLR=1
+FINAL status=0 stage=transaction attempted=1 driver_release=0 clean=1
+
+## HLS000000.TXT
+internal-handoff-v1 status=0x0000000000000000
+pre-release-cold-ss0 status=0x0000000040000114
+headless-console-pre-release-verification status=0x0000000000000000
+headless-display-child-consumers-preflight status=0x0000000000000000
+full-preparation-result status=0x0000000000000000
+automatic-unlock-start-Esc-cancels status=0x0000000000000000
+original-unlock-return status=0x0000000000000000
+full-windows-start status=0x0000000000000000
+windows-preclose-verify-begin status=0x0000000000000000
+verify-complete status=0x0000000000000000
+windows-close-files-next-then-final-verify-and-StartImage status=0x0000000000000000
