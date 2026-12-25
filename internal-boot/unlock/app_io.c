@@ -17,6 +17,18 @@ static EFI_GUID LoadedGuid = EFI_LOADED_IMAGE_PROTOCOL_GUID,
 static EFI_SYSTEM_TABLE *Table;
 static EFI_FILE_PROTOCOL *Root, *Parent, *Run, *Report;
 static BOOLEAN LogFault;
+#ifdef GU_LOCAL_DEFER_LOG
+/* Local ASUS 3802 workaround: any UEFI FAT32 write on this stick corrupts the
+ * filesystem. Buffer the diagnostic log in RAM (no USB writes at all) and only
+ * open/create AUTO000000\REPORT.TXT after the five assets are loaded and
+ * verified, or at exit if an earlier stage failed. */
+#define GU_LOCAL_LOG_BYTES (256u * 1024u)
+static char LocalLogBuf[GU_LOCAL_LOG_BYTES];
+static UINTN LocalLogUsed;
+static BOOLEAN LocalLogCommitted;
+static UINTN LocalLogSlot;
+VOID GuLogCommit(VOID);
+#endif
 #ifdef GU_HEADLESS_RESEARCH
 /* Convert warnings at every file/protocol boundary, before consuming outputs.
  */
@@ -73,6 +85,24 @@ VOID GuLogText(const char *Text) {
 #ifndef GU_HEADLESS_RESEARCH
   GuConsole(Text);
 #endif
+#ifdef GU_LOCAL_DEFER_LOG
+  if (!LocalLogCommitted) {
+    UINTN length = strlen(Text);
+    UINTN room = (UINTN)GU_LOCAL_LOG_BYTES - LocalLogUsed;
+    if (length > room)
+      length = room;
+    if (length) {
+      memcpy(LocalLogBuf + LocalLogUsed, Text, length);
+      LocalLogUsed += length;
+    }
+    return;
+  }
+  if (!Report) return;
+  UINTN localExpected = strlen(Text), localWritten = localExpected;
+  EFI_STATUS localStatus = Report->Write(Report, &localWritten, (VOID *)Text);
+  if (EFI_ERROR(localStatus) || localWritten != localExpected) return;
+  return;
+#endif
   if (!Report) {
     LogError();
     return;
@@ -85,6 +115,10 @@ VOID GuLogText(const char *Text) {
   }
 }
 VOID GuLogFlush(VOID) {
+#ifdef GU_LOCAL_DEFER_LOG
+  if (Report && LocalLogCommitted) (void)Report->Flush(Report);
+  return;
+#endif
   if (!Report) return;
   EFI_STATUS flush_status = Report->Flush(Report);
   if (flush_status != EFI_SUCCESS)
@@ -103,7 +137,13 @@ VOID GuLog(const char *Format, ...) {
   }
   GuLogText(text);
 }
-BOOLEAN GuLogReady(VOID) { return Report && !LogFault; }
+BOOLEAN GuLogReady(VOID) {
+#ifdef GU_LOCAL_DEFER_LOG
+  return TRUE;
+#else
+  return Report && !LogFault;
+#endif
+}
 static BOOLEAN UsbPath(EFI_HANDLE Handle) {
   EFI_DEVICE_PATH_PROTOCOL *path = NULL;
   if (EFI_ERROR(Table->BootServices->HandleProtocol(Handle, &PathGuid,
@@ -179,6 +219,35 @@ EFI_STATUS GuIoOpen(EFI_HANDLE Image, EFI_SYSTEM_TABLE *St) {
   status = Metadata(Parent, TRUE, 0);
   if (EFI_ERROR(status))
     return status;
+#ifdef GU_LOCAL_DEFER_LOG
+  LocalLogUsed = 0;
+  LocalLogCommitted = FALSE;
+  for (UINTN slot = 0; slot < 1000000; slot++) {
+    CHAR16 name[] = L"AUTO000000";
+    UINTN number = slot;
+    for (UINTN digit = 0; digit < 6; digit++) {
+      name[9 - digit] = (CHAR16)('0' + number % 10);
+      number /= 10;
+    }
+    EFI_FILE_PROTOCOL *existing = NULL;
+    status = Parent->Open(Parent, &existing, name, EFI_FILE_MODE_READ, 0);
+    if (!EFI_ERROR(status)) {
+      if (existing) (void)existing->Close(existing);
+      continue;
+    }
+    if (status != EFI_NOT_FOUND) return status;
+    LocalLogSlot = slot;
+#ifdef GU_HEADLESS_RESEARCH
+    GuLog("HEADLESS RESEARCH: file-only log; zero physical GOP; automatic "
+          "exact-card unlock; hardware untested.\n");
+#endif
+    GuLog("RTX3090 AUTOMATIC INTERNAL UNLOCK\nAUTO%06u\nEsc cancels; exact "
+          "hardware gates and one transaction only.\n",
+          (unsigned)slot);
+    return EFI_SUCCESS;
+  }
+  return EFI_VOLUME_FULL;
+#endif
 #ifdef GU_AUTOMATIC_BOOT
   for (UINTN slot = 0; slot < 1000000; slot++) {
     CHAR16 name[] = L"AUTO000000";
@@ -247,6 +316,34 @@ EFI_STATUS GuIoOpen(EFI_HANDLE Image, EFI_SYSTEM_TABLE *St) {
   }
   return EFI_VOLUME_FULL;
 }
+#ifdef GU_LOCAL_DEFER_LOG
+VOID GuLogCommit(VOID) {
+  if (LocalLogCommitted) return;
+  LocalLogCommitted = TRUE;
+  if (!Parent) return;
+  CHAR16 name[] = L"AUTO000000";
+  UINTN number = LocalLogSlot;
+  for (UINTN digit = 0; digit < 6; digit++) {
+    name[9 - digit] = (CHAR16)('0' + number % 10);
+    number /= 10;
+  }
+  EFI_STATUS status = Parent->Open(Parent, &Run, name,
+      EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE,
+      EFI_FILE_DIRECTORY);
+  if (EFI_ERROR(status) || !Run) { Run = NULL; return; }
+  status = Run->Open(Run, &Report, L"REPORT.TXT",
+      EFI_FILE_MODE_READ | EFI_FILE_MODE_WRITE | EFI_FILE_MODE_CREATE, 0);
+  if (EFI_ERROR(status) || !Report) { Report = NULL; return; }
+  UINTN offset = 0;
+  while (offset < LocalLogUsed) {
+    UINTN n = LocalLogUsed - offset;
+    status = Report->Write(Report, &n, LocalLogBuf + offset);
+    if (EFI_ERROR(status) || !n) break;
+    offset += n;
+  }
+  (void)Report->Flush(Report);
+}
+#endif
 EFI_STATUS GuLoadAssets(VOID) {
   for (UINTN i = 0; i < 5; i++) {
     EFI_FILE_PROTOCOL *file = NULL;
@@ -299,6 +396,20 @@ VOID GuReleaseAssets(VOID) {
     memset(&GuAssets[i], 0, sizeof(GuAssets[i]));
   }
 }
+#ifdef GU_LOCAL_DEFER_LOG
+EFI_STATUS GuIoClose(VOID) {
+  if (!GuSafeToReturn()) return EFI_ACCESS_DENIED;
+  GuLogCommit();
+  EFI_FILE_PROTOCOL **files[] = {&Report, &Run, &Parent, &Root};
+  for (UINTN i = 0; i < 4; i++)
+    if (*files[i]) {
+      EFI_FILE_PROTOCOL *file = *files[i];
+      *files[i] = NULL;
+      (void)file->Close(file);
+    }
+  return EFI_SUCCESS;
+}
+#else
 EFI_STATUS GuIoClose(VOID) {
   EFI_FILE_PROTOCOL **files[] = {&Report, &Run, &Parent, &Root};
   EFI_STATUS result = EFI_SUCCESS;
@@ -315,3 +426,4 @@ EFI_STATUS GuIoClose(VOID) {
     }
   return result;
 }
+#endif

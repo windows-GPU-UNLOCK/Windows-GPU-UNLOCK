@@ -58,8 +58,13 @@ static EFI_FILE_PROTOCOL *Root,*Log;
  * close forbids StartImage; retain the first failure for the caller. */
 static EFI_STATUS CloseBootFiles(EFI_STATUS *LogStatus,EFI_STATUS *RootStatus) {
   EFI_FILE_PROTOCOL *log=Log,*root=Root;Log=NULL;Root=NULL;
+#ifdef GU_LOCAL_NO_HLS_LOG
+  EFI_STATUS a=!log?EFI_SUCCESS:(log->Close?log->Close(log):EFI_INVALID_PARAMETER);
+  EFI_STATUS b=!root?EFI_SUCCESS:(root->Close?root->Close(root):EFI_INVALID_PARAMETER);
+#else
   EFI_STATUS a=log && log->Close?log->Close(log):EFI_INVALID_PARAMETER;
   EFI_STATUS b=root && root->Close?root->Close(root):EFI_INVALID_PARAMETER;
+#endif
   if(LogStatus)*LogStatus=a;
   if(RootStatus)*RootStatus=b;
   return a!=EFI_SUCCESS?a:b;
@@ -130,6 +135,12 @@ static EFI_STATUS OpenLog(VOID) {
   EFI_STATUS s=Table->BootServices->HandleProtocol(OwnDevice,&FsGuid,(VOID **)&fs);
   if(s!=EFI_SUCCESS || !fs)return EFI_UNSUPPORTED;
   s=fs->OpenVolume(fs,&Root);if(s!=EFI_SUCCESS || !Root)return EFI_DEVICE_ERROR;
+#ifdef GU_LOCAL_NO_HLS_LOG
+  /* Local ASUS 3802 workaround: creating/growing HLS corrupts this FAT32 stick.
+   * Keep the wrapper read-only on the volume; the child still writes REPORT.TXT. */
+  Log=NULL;
+  return EFI_SUCCESS;
+#endif
 #ifdef GU_AUTOMATIC_BOOT
   for(UINTN i=0;i<1000000;i++) {
 #ifdef GU_HEADLESS_RESEARCH
@@ -177,7 +188,11 @@ static EFI_STATUS Record(VOID *Context,const char *Event,EFI_STATUS Status) {
 #endif
   )ScreenStatus(Event,Status);
 #endif
+#ifdef GU_LOCAL_NO_HLS_LOG
+  if(!Log)return EFI_SUCCESS;
+#else
   if(!Log)return EFI_DEVICE_ERROR;
+#endif
   while(*Event && n<100)text[n++]=*Event++;
   const char *label=" status=0x";while(*label)text[n++]=*label++;
   for(int i=15;i>=0;i--)text[n++]="0123456789abcdef"[((UINT64)Status>>(i*4))&15];
@@ -186,6 +201,47 @@ static EFI_STATUS Record(VOID *Context,const char *Event,EFI_STATUS Status) {
   if(s!=EFI_SUCCESS || written!=n)return EFI_DEVICE_ERROR;
   return Log->Flush(Log);
 }
+#ifdef GU_LOCAL_NO_HLS_LOG
+/* Verify the five assets before FullRelease. With HLS logging disabled this is
+ * the only pre-release asset check; a mismatch takes the visible skip to Windows. */
+static EFI_STATUS VerifyLocalAssets(VOID) {
+  static const struct { const CHAR16 *path; UINTN bytes; const char *hash; } assets[] = {
+    {L"\\RTX3090-UNLOCK\\ASSETS\\booter_load_ga102.bin", 61256, "056cbc064a888f80717726c54d7f64fcd68044d123870c95a74f37f4975dcaa4"},
+    {L"\\RTX3090-UNLOCK\\ASSETS\\v67-ga102-610.43.03.bin", 64000, "2a0aa1f86d0b6afff5214d641d87d46dc98ef06ed908ff05d0ddbad5ffb7e197"},
+    {L"\\RTX3090-UNLOCK\\ASSETS\\gsp_ga10x.bin", 84277400, "572373620a37418f24dc16b5031c39338778c3257e48e8408de9a57291b24f3a"},
+    {L"\\RTX3090-UNLOCK\\ASSETS\\gsp_boot_ga102.bin", 24576, "3df651acb174fd5f5561a1996965b192f50c5d763168446ed0d4ead19d895768"},
+    {L"\\RTX3090-UNLOCK\\ASSETS\\gsp_boot_desc_ga102.bin", 84, "cc5a3fc1f4c47f2fe107b1b68f0176d8a448e6dec84b575e5560ccef5262bf15"},
+  };
+  for(UINTN i=0;i<sizeof(assets)/sizeof(assets[0]);i++) {
+    EFI_FILE_PROTOCOL *file=NULL;
+    EFI_STATUS s=Root->Open(Root,&file,(CHAR16 *)assets[i].path,EFI_FILE_MODE_READ,0);
+    if(s!=EFI_SUCCESS || !file)return s==EFI_SUCCESS?EFI_NOT_FOUND:s;
+    union {EFI_FILE_INFO info;UINT8 bytes[512];} meta;UINTN n=sizeof(meta);
+    s=file->GetInfo(file,&InfoGuid,&n,&meta);
+    if(s==EFI_SUCCESS && (n<sizeof(EFI_FILE_INFO) || n>sizeof(meta) ||
+       meta.info.Size<sizeof(EFI_FILE_INFO) || meta.info.Size>n ||
+       (meta.info.Attribute&EFI_FILE_DIRECTORY) || meta.info.FileSize!=assets[i].bytes))
+      s=EFI_COMPROMISED_DATA;
+    UINT8 *data=NULL;
+    if(s==EFI_SUCCESS)s=Table->BootServices->AllocatePool(EfiBootServicesData,assets[i].bytes,(VOID **)&data);
+    if(s==EFI_SUCCESS && !data)s=EFI_OUT_OF_RESOURCES;
+    UINTN total=0;
+    while(s==EFI_SUCCESS && total<assets[i].bytes) {
+      UINTN want=assets[i].bytes-total;
+      s=file->Read(file,&want,data+total);
+      if(s!=EFI_SUCCESS)break;
+      if(!want){s=EFI_END_OF_FILE;break;}
+      total+=want;
+    }
+    if(s==EFI_SUCCESS && !GuHashMatches(data,assets[i].bytes,assets[i].hash))s=EFI_CRC_ERROR;
+    if(data)Table->BootServices->FreePool(data);
+    EFI_STATUS closed=file->Close(file);
+    if(s==EFI_SUCCESS)s=closed;
+    if(s!=EFI_SUCCESS)return s;
+  }
+  return EFI_SUCCESS;
+}
+#endif
 #ifndef GU_DIAGNOSTIC_ONLY
 static EFI_STATUS LoadUnlock(VOID) {
   EFI_FILE_PROTOCOL *file=NULL;
@@ -327,6 +383,20 @@ static EFI_STATUS FullChoice(VOID *Context,BOOLEAN *Skip) {
   if(r==EFI_SUCCESS)r=Record(NULL,"pre-release-cold-wpr2-hi",cold[4]);
   if(r==EFI_SUCCESS)r=Record(NULL,"pre-release-cold-ss0",cold[6]);
   if(r!=EFI_SUCCESS)return r;
+#ifdef GU_LOCAL_NO_HLS_LOG
+  if(c==EFI_SUCCESS) {
+    EFI_STATUS av=VerifyLocalAssets();
+    if(av!=EFI_SUCCESS) {
+      Say(L"GPU unlock asset preflight failed. Starting Windows without driver release or unlock. Check the stick before another attempt.\r\n");
+      *Skip=TRUE;
+      return EFI_SUCCESS;
+    }
+    /* The child may corrupt FAT32 when it finally writes its report after the
+     * assets are loaded. We no longer need this volume; release the handle now
+     * and make CloseBootFiles tolerant of the already-closed Root. */
+    if(Root){(void)Root->Close(Root);Root=NULL;}
+  }
+#endif
 #ifdef GU_HEADLESS_RESEARCH
   Say(L"\r\n[!] Starting unlock transaction now. Screen will pause here. Please wait for Windows...\r\n");
 #endif
@@ -339,7 +409,13 @@ static EFI_STATUS FullChoice(VOID *Context,BOOLEAN *Skip) {
   }
   return EFI_SUCCESS;
 }
-static EFI_STATUS FullCapture(VOID *Context) {(void)Context;return GuCaptureGraphOnVolume(Table,Log,Root);}
+static EFI_STATUS FullCapture(VOID *Context) {
+#ifdef GU_LOCAL_NO_HLS_LOG
+  (void)Context;return EFI_SUCCESS;
+#else
+  (void)Context;return GuCaptureGraphOnVolume(Table,Log,Root);
+#endif
+}
 #if defined(GU_FULL_UNLOCK) && defined(GU_USB_MEDIA)
 static BOOLEAN ReleaseStarted;
 #endif

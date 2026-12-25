@@ -6,4 +6,5 @@ EFI_STATUS GuLoadAssets(VOID);
 VOID GuReleaseAssets(VOID);
 BOOLEAN GuLogReady(VOID);
 VOID GuLogFlush(VOID);
+VOID GuLogCommit(VOID);
 VOID GuConsole(const char *Text);

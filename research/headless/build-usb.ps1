@@ -24,6 +24,8 @@ if($HardwareProfile -eq 'local'){
  $hw=@{Defines=@($local.Define);Name=$local.Name}
 }
 else{$hw=$profiles[$HardwareProfile]}
+# Local 2486 workaround: ASUS 3802 FAT32 writes of the large HLS wrapper log corrupt the stick.
+$wrapperDefines=@();if($HardwareProfile -eq 'local'){$wrapperDefines+='-DGU_LOCAL_NO_HLS_LOG'}
 function GuidC([guid]$Value){
  $b=$Value.ToByteArray();$tail=($b[8..15] | ForEach-Object {'0x{0:x2}' -f $_}) -join ','
  return ('{{0x{0:x8},0x{1:x4},0x{2:x4},{{{3}}}}}' -f [BitConverter]::ToUInt32($b,0),[BitConverter]::ToUInt16($b,4),[BitConverter]::ToUInt16($b,6),$tail)
@@ -33,7 +35,11 @@ if($windows.Count -ne 1 -or !$windows[0].IsSystem){throw 'WindowsEspGuid must id
 $config=Join-Path $boot 'platform-config.h';$marker='/* Local USB configuration (build-usb.ps1). Internal partition unused under GU_USB_MEDIA. */'
 if((Test-Path -LiteralPath $config) -and (Get-Content -LiteralPath $config -TotalCount 1) -ne $marker){throw 'platform-config.h belongs to an internal Configure.ps1 setup; move it aside before a USB build'}
 @($marker,('#define GU_INTERNAL_PARTITION_INITIALIZER '+(GuidC ([guid]::Empty))),('#define GU_WINDOWS_PARTITION_INITIALIZER '+(GuidC $WindowsEspGuid))) | Set-Content -LiteralPath $config -Encoding ascii
-& (Join-Path $unlock 'build.ps1') -ExperimentalUnlock -StockProfile entryLatchedSs1Full -InternalBoot -AutomaticBoot -HeadlessResearch -UsbMedia -HardwareProfile $HardwareProfile -Clang $Clang -LldLink $LldLink -Python $Python
+if($HardwareProfile -eq 'local'){
+ & (Join-Path $unlock 'build.ps1') -ExperimentalUnlock -StockProfile entryLatchedSs1Full -InternalBoot -AutomaticBoot -HeadlessResearch -UsbMedia -LocalDeferLog -HardwareProfile $HardwareProfile -Clang $Clang -LldLink $LldLink -Python $Python
+}else{
+ & (Join-Path $unlock 'build.ps1') -ExperimentalUnlock -StockProfile entryLatchedSs1Full -InternalBoot -AutomaticBoot -HeadlessResearch -UsbMedia -HardwareProfile $HardwareProfile -Clang $Clang -LldLink $LldLink -Python $Python
+}
 if(!$?){throw 'Headless USB child build failed'}
 $childDir=Join-Path $unlock 'build/experimental/entryLatchedSs1Full/internal/automatic/headless-research/usb'
 $child=Join-Path $childDir 'RTX3090-EXPERIMENTAL-entryLatchedSs1Full-INTERNAL-AUTO-HEADLESS-RESEARCH-USB.EFI'
@@ -61,7 +67,7 @@ try {
  foreach($source in $sources) {
   $opt=if($source -eq 'boot-splash.c'){'-O2'}else{'-Os'}
   $obj='build/headless/'+[IO.Path]::GetFileNameWithoutExtension($source)+'.obj'
-  & $Clang -target x86_64-pc-windows-msvc -std=c11 -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fshort-wchar $opt -Wall -Wextra -Werror -DGU_HEADLESS_RESEARCH -DGU_SINGLE_RTX_CONSOLE -DGU_FULL_UNLOCK -DGU_AUTOMATIC_BOOT -DGU_USB_MEDIA @splashDefines @($hw.Defines) -I ../../deps/edk2/MdePkg/Include -I ../../deps/edk2/MdePkg/Include/X64 -c $source -o $obj
+  & $Clang -target x86_64-pc-windows-msvc -std=c11 -ffreestanding -fno-builtin -fno-stack-protector -mno-red-zone -fshort-wchar $opt -Wall -Wextra -Werror -DGU_HEADLESS_RESEARCH -DGU_SINGLE_RTX_CONSOLE -DGU_FULL_UNLOCK -DGU_AUTOMATIC_BOOT -DGU_USB_MEDIA @splashDefines @($hw.Defines) @wrapperDefines -I ../../deps/edk2/MdePkg/Include -I ../../deps/edk2/MdePkg/Include/X64 -c $source -o $obj
   if($LASTEXITCODE -ne 0){throw "Headless USB wrapper compile failed: $source"};$objects+=$obj
  }
  & $LldLink /nologo /nodefaultlib /subsystem:efi_application /entry:efi_main /machine:x64 /base:0 /dynamicbase /nxcompat /timestamp:0 /opt:ref /opt:icf /map:build/headless/HEADLESS.map /out:build/headless/HEADLESS.EFI @objects

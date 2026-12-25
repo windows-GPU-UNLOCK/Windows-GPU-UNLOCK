@@ -489,6 +489,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE Image,EFI_SYSTEM_TABLE *St) {
   Stage="prom";status=Step(PromCheck());if(EFI_ERROR(status))goto finish;
   Stage="cold-state";status=Step(ColdCheck());if(EFI_ERROR(status))goto finish;
   Stage="assets";status=Step(GuLoadAssets());if(EFI_ERROR(status))goto finish;
+#ifdef GU_LOCAL_DEFER_LOG
+  /* All USB reads are done and verified in RAM; only now create REPORT.TXT. */
+  GuLogCommit();
+#endif
   Stage="arming";status=Step(Arm());if(EFI_ERROR(status))goto finish;
   Stage="armed-config";status=Step(ConfigCheck(FALSE));if(EFI_ERROR(status))goto finish;
   Stage="armed-display";Gu.display_ok=DisplayCheck();status=Step(Gu.display_ok?EFI_SUCCESS:EFI_UNSUPPORTED);if(EFI_ERROR(status))goto finish;
