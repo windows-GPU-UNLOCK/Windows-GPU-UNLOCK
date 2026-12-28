@@ -19,6 +19,8 @@ git checkout --detach 0ebdb1c6308b6a2072be5bf04513472942541956
 make inputs firmware PYTHON=python3.14 INPUTS="$PWD/inputs" ASSETS="$PWD/assets"
 ```
 
+> **Note (CachyOS mirror 404):** The CachyOS `nvidia-utils-610.43.03-1-x86_64_v3.pkg.tar.zst` URL pinned at commit `0ebdb1c` is no longer available (HTTP 404). On Windows, you can instead run `python .\tools\gpu_unlock_utility\download_assets.py` (or use **Download Assets (1-Click)** in the GPU Unlock Utility), or use `tools/usb-stick/prereqs.py`, which fetch the official Arch Linux Archive build (`https://archive.archlinux.org/packages/n/nvidia-utils/nvidia-utils-610.43.03-1-x86_64.pkg.tar.zst`, SHA-256 `c3367ff68632ac7daf6ca50ef7cbdd1cb5d09f7fe0b26125b312c73e52a34cf4`) containing the byte-identical `gsp_ga10x.bin` and `LICENSE`.
+
 The upstream `fetch_artifacts.py` checks pinned NVIDIA source and nvidia-utils inputs by SHA-256; generation also verifies output hashes. Copy these five `.bin` files from the generated `assets/` directory into this repository's local `assets/`:
 
 ```text

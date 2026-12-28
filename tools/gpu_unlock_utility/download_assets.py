@@ -27,8 +27,9 @@ DEFAULT_TARGET = REPO_ROOT / 'assets'
 SRC_URL = "https://download.nvidia.com/XFree86/NVIDIA-kernel-module-source/NVIDIA-kernel-module-source-610.43.03.tar.xz"
 SRC_SHA256 = "7e118923c7a23edc36114d63273a46e3e04e9af98695a42203e7ac2dfe9fc1dc"
 
-UTILS_URL = "https://archive.cachyos.org/archive/cachyos-v3/nvidia-utils-610.43.03-1-x86_64_v3.pkg.tar.zst"
-UTILS_SHA256 = "e17e7c92eeffa178b0fe1f40eb17a47095f8fc3ce4a77bf115cf5bd5a4df86e9"
+UTILS_FILENAME = "nvidia-utils-610.43.03-1-x86_64.pkg.tar.zst"
+UTILS_URL = "https://archive.archlinux.org/packages/n/nvidia-utils/nvidia-utils-610.43.03-1-x86_64.pkg.tar.zst"
+UTILS_SHA256 = "c3367ff68632ac7daf6ca50ef7cbdd1cb5d09f7fe0b26125b312c73e52a34cf4"
 
 # V67 Payload Parameters
 PAYLOAD_SIZE = 0xFA00
@@ -326,7 +327,7 @@ def acquire_all_assets(target_dir: Path, cache_dir: Path = None, keep_cache: boo
         print("\n[3/4] gsp_ga10x.bin is already present and verified in target; skipping package download.")
     else:
         print("\n[3/4] Acquiring nvidia-utils package for GSP firmware...")
-        utils_pkg = cache_dir / "nvidia-utils-610.43.03-1-x86_64_v3.pkg.tar.zst"
+        utils_pkg = cache_dir / UTILS_FILENAME
         acquire_archive(UTILS_URL, utils_pkg, UTILS_SHA256)
         # Never reuse/delete a caller's fixed temp_extract directory.
         with tempfile.TemporaryDirectory(prefix='gpu-unlock-extract-', dir=cache_dir) as temporary:
