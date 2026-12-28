@@ -224,7 +224,7 @@ class CachePreservation(unittest.TestCase):
             {'Name': name, 'Bytes': len(data), 'Sha256': hashlib.sha256(data).hexdigest()}
             for name, data in self.fake.items()]))
         self.source_names = ('NVIDIA-kernel-module-source-610.43.03.tar.xz',
-                             'nvidia-utils-610.43.03-1-x86_64_v3.pkg.tar.zst')
+                             'nvidia-utils-610.43.03-1-x86_64.pkg.tar.zst')
 
     def run_fake(self, *, keep=False, fail=False):
         def fake_download(url, path, digest):
